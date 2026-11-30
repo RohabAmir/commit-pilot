@@ -30,6 +30,11 @@ class Config:
     max_context_chars: int           # cap on source text sent to the model
     roadmap_file: str                # optional file in target repo with feature ideas
     dry_run: bool                    # plan + apply + test, but never commit/push
+    merge_mode: str                  # "pr" (branch + PR + auto-merge) or "direct" (push to branch)
+    merge_method: str                # squash | merge | rebase
+    ci_timeout: int                  # seconds to wait for the PR's CI checks
+    pr_labels: list[str]             # labels added to each PR
+    github_token: str                # token for the GitHub API (PR mode)
     protected_paths: list[str] = field(default_factory=lambda: [".git/", ".github/workflows/"])
 
     @classmethod
@@ -47,4 +52,9 @@ class Config:
             max_context_chars=int(_env("MAX_CONTEXT_CHARS", "120000")),
             roadmap_file=_env("ROADMAP_FILE", "ROADMAP.md"),
             dry_run=_env("DRY_RUN", "false").lower() in {"1", "true", "yes"},
+            merge_mode=_env("MERGE_MODE", "pr").lower(),
+            merge_method=_env("MERGE_METHOD", "squash").lower(),
+            ci_timeout=int(_env("CI_TIMEOUT", "1500")),
+            pr_labels=[l.strip() for l in _env("PR_LABELS", "commitpilot,automated").split(",") if l.strip()],
+            github_token=_env("TARGET_REPO_TOKEN", ""),
         )

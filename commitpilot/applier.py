@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .planner import ChangePlan
 
-MAX_FILES = 5
+MAX_FILES = 6
 
 
 class UnsafeChange(ValueError):

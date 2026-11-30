@@ -2,7 +2,8 @@
 
 An autonomous, AI-powered maintainer. Once a day, CommitPilot opens a repository you choose,
 asks Claude for **one small, genuinely useful improvement** (a feature, a test, validation, a
-performance fix), checks that the change passes the project's tests, and pushes it to `main`.
+performance fix), checks that the change passes the project's tests, then **opens a pull request,
+waits for CI, and auto-merges it** (or closes it if CI fails).
 It runs entirely on GitHub Actions and needs no server or human in the loop.
 
 ```
@@ -21,7 +22,11 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
                                                   ▼ tests pass
                                            ┌──────────────┐
                                            │   git_ops    │── append .commitpilot/HISTORY.md,
-                                           └──────────────┘   commit as you, push to main
+                                           └──────┬───────┘   commit as you on commitpilot/<date>-<slug>
+                                                  ▼
+                                           ┌──────────────┐  open PR → enable auto-merge → wait for CI
+                                           │  github_api  │  green: squash-merge, delete branch
+                                           └──────────────┘  red:   comment, close PR, delete branch
 ```
 
 ## Setup (about 10 minutes)
@@ -31,7 +36,9 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
 2. **Get an Anthropic API key** at <https://platform.claude.com/> (each run costs a few cents).
 3. **Create a fine-grained GitHub token** (Settings → Developer settings → Fine-grained tokens):
    - Repository access: *only* the target repo
-   - Permissions: **Contents: Read and write**
+   - Permissions: **Contents: Read and write**, **Pull requests: Read and write**
+   - (Use a token, not the built-in `GITHUB_TOKEN`: PRs opened with `GITHUB_TOKEN` don't trigger
+     the target repo's CI, so auto-merge would wait forever.)
 4. In the **CommitPilot repo**, go to *Settings → Secrets and variables → Actions*:
 
    | Kind | Name | Example |
@@ -45,8 +52,16 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
    | Variable | `SETUP_COMMAND` *(optional)* | `pip install -r requirements.txt` or `npm ci` |
    | Variable | `TARGET_BRANCH` *(optional)* | `main` |
    | Variable | `CLAUDE_EFFORT` *(optional)* | `low` / `medium` / `high` (default `high`) |
+   | Variable | `MERGE_MODE` *(optional)* | `pr` (default) or `direct` (push straight to the branch) |
+   | Variable | `MERGE_METHOD` *(optional)* | `squash` (default), `merge`, `rebase` |
 
-5. Go to *Actions → CommitPilot daily run → Run workflow*. Tick **dry_run** for the first run to
+5. **In the target repo** (for native auto-merge):
+   - *Settings → General → Pull Requests*: tick **Allow auto-merge** and **Automatically delete
+     head branches**.
+   - *Settings → Rules → Rulesets* (or *Branches*): protect `main` with **Require status checks to
+     pass** and pick your CI job.
+   - If you skip this step, the bot still works: it waits for CI itself and merges on green.
+6. Go to *Actions → CommitPilot daily run → Run workflow*. Tick **dry_run** for the first run to
    preview the change without pushing, then run it for real.
 
 > **Why the email matters:** GitHub counts a commit on your graph only when its author email is
@@ -72,6 +87,10 @@ python -m pytest -q        # the bot's own test suite (no API key needed)
 - **Model output is untrusted input.** Paths are resolved and confined to the checkout. `.git/`
   and `.github/workflows/` are off-limits, so the bot can't rewrite its own pipeline. Each change is
   capped at 5 files.
+- **Two quality gates.** Tests run inside the bot before anything is pushed, then the target repo's
+  own CI runs on the PR. Native GitHub auto-merge (GraphQL `enablePullRequestAutoMerge`) is used
+  when branch protection exists; otherwise the bot polls the PR's `statusCheckRollup` and merges on
+  green. A red PR is closed with a comment, so stale PRs never pile up.
 - **Tests are the quality gate.** If `TEST_COMMAND` fails, the change is rolled back
   (`git reset --hard && git clean -fd`) and the error is sent back to the model for up to 3 attempts.
   If every attempt fails, nothing is pushed.
@@ -88,7 +107,7 @@ python -m pytest -q        # the bot's own test suite (no API key needed)
 
 ## Ideas to extend
 
-- Open a pull request instead of pushing to `main`, and auto-merge it once CI passes.
 - Multiple target repos (a matrix job).
 - Have the bot pick up GitHub issues labelled `commitpilot`.
+- Feed CI failure logs back to the model and push a fix to the same PR.
 - Track cost per run from `usage` and post a weekly digest.

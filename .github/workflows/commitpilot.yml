@@ -21,7 +21,7 @@ concurrency:
 jobs:
   improve:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out CommitPilot
         uses: actions/checkout@v4
@@ -62,6 +62,9 @@ jobs:
           TEST_COMMAND: ${{ vars.TEST_COMMAND }}
           CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT || 'high' }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          TARGET_REPO_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
+          MERGE_MODE: ${{ vars.MERGE_MODE || 'pr' }}
+          MERGE_METHOD: ${{ vars.MERGE_METHOD || 'squash' }}
         run: python -m commitpilot
 
       # GitHub disables scheduled workflows in repos with no activity for 60 days.

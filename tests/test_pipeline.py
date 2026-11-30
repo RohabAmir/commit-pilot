@@ -58,13 +58,28 @@ def test_context_includes_roadmap_and_history(repo):
     assert "add subtract()" in ctx and "def add" in ctx and "Previous CommitPilot" in ctx
 
 
-def test_commit_and_push(repo, tmp_path_factory):
+def make_remote(repo, tmp_path_factory):
     remote = tmp_path_factory.mktemp("remote")
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
     subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=repo, check=True)
+    return remote
+
+
+def remote_log(remote, ref):
+    return subprocess.run(["git", "log", "-1", "--format=%an <%ae>%n%B", ref], cwd=remote,
+                          capture_output=True, text=True, check=True).stdout
+
+
+def test_direct_commit_and_push(repo, tmp_path_factory):
+    remote = make_remote(repo, tmp_path_factory)
     p = plan(FileChange("app.py", "update", "def add(a, b):\n    return b + a"))
     applier.apply(p, repo, PROTECTED)
-    sha = git_ops.commit_and_push(repo, p, "Bot Owner", "owner@example.com", "main")
-    log = subprocess.run(["git", "log", "-1", "--format=%an <%ae>%n%B", "main"], cwd=remote,
-                         capture_output=True, text=True, check=True).stdout
+    sha = git_ops.commit(repo, p, "Bot Owner", "owner@example.com")
+    git_ops.push(repo, "main")
+    log = remote_log(remote, "main")
     assert sha and "Bot Owner <owner@example.com>" in log and "Automated-by: CommitPilot" in log
+
+
+def test_branch_name_is_safe():
+    name = git_ops.branch_name(ChangePlan("Add /health endpoint & tests!!", "r", "feat: x", []))
+    assert name.startswith("commitpilot/") and name.endswith("add-health-endpoint-tests")

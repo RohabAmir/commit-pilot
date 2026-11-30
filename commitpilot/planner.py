@@ -21,10 +21,13 @@ performance or scalability improvement, a refactor that removes real duplication
 for something that is actually undocumented.
 
 Rules:
-- Prefer the next item on the roadmap when there is one; otherwise pick what the project most needs.
+- Prefer the first unchecked "- [ ]" item on the roadmap when there is one; otherwise pick what \
+the project most needs. When you complete a roadmap item, include ROADMAP.md in your files with \
+that item changed to "- [x]" (this counts toward the file limit). If an item is too big for one \
+change, do its first slice and split the rest into new unchecked sub-items right below it.
 - Never repeat or undo a previous CommitPilot change listed in the history.
 - No cosmetic churn: no whitespace-only edits, renames for their own sake, or filler comments.
-- Keep it small: at most 5 files, and the project must still build and pass its tests.
+- Keep it small: at most 6 files, and the project must still build and pass its tests.
 - Return the COMPLETE new content for every file you create or update (no diffs, no placeholders).
 - Never touch .git/ or .github/workflows/.
 - commit_message follows Conventional Commits (feat:, fix:, test:, perf:, refactor:, docs:) with a \
