@@ -1,0 +1,70 @@
+"""Offline tests: everything except the live Claude call."""
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from commitpilot import applier, git_ops
+from commitpilot.planner import ChangePlan, FileChange
+from commitpilot.repo_context import build_context
+
+PROTECTED = [".git/", ".github/workflows/"]
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "-q", "-b", "main", str(tmp_path)], check=True)
+    (tmp_path / "app.py").write_text("def add(a, b):\n    return a + b\n")
+    (tmp_path / "ROADMAP.md").write_text("- add subtract()\n")
+    for args in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def plan(*files: FileChange) -> ChangePlan:
+    return ChangePlan("t", "r", "feat: t", list(files))
+
+
+@pytest.mark.parametrize("bad", ["../evil.py", "/etc/passwd", ".git/config",
+                                 ".github/workflows/x.yml", "a/../../evil"])
+def test_rejects_unsafe_paths(repo, bad):
+    with pytest.raises(applier.UnsafeChange):
+        applier.validate(plan(FileChange(bad, "create", "x")), repo, PROTECTED)
+
+
+def test_rejects_update_of_missing_file(repo):
+    with pytest.raises(applier.UnsafeChange):
+        applier.validate(plan(FileChange("nope.py", "update", "x")), repo, PROTECTED)
+
+
+def test_apply_then_rollback(repo):
+    applier.apply(plan(FileChange("pkg/new.py", "create", "X = 1"),
+                       FileChange("app.py", "update", "changed")), repo, PROTECTED)
+    assert (repo / "pkg/new.py").read_text() == "X = 1\n"
+    applier.rollback(repo)
+    assert not (repo / "pkg").exists()
+    assert "return a + b" in (repo / "app.py").read_text()
+
+
+def test_run_tests(repo):
+    assert applier.run_tests(repo, "true")[0]
+    assert not applier.run_tests(repo, "false")[0]
+    assert applier.run_tests(repo, "")[0]
+
+
+def test_context_includes_roadmap_and_history(repo):
+    git_ops.record_history(repo, plan(FileChange("app.py", "update", "")))
+    ctx = build_context(repo, "ROADMAP.md", 100_000)
+    assert "add subtract()" in ctx and "def add" in ctx and "Previous CommitPilot" in ctx
+
+
+def test_commit_and_push(repo, tmp_path_factory):
+    remote = tmp_path_factory.mktemp("remote")
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=repo, check=True)
+    p = plan(FileChange("app.py", "update", "def add(a, b):\n    return b + a"))
+    applier.apply(p, repo, PROTECTED)
+    sha = git_ops.commit_and_push(repo, p, "Bot Owner", "owner@example.com", "main")
+    log = subprocess.run(["git", "log", "-1", "--format=%an <%ae>%n%B", "main"], cwd=remote,
+                         capture_output=True, text=True, check=True).stdout
+    assert sha and "Bot Owner <owner@example.com>" in log and "Automated-by: CommitPilot" in log

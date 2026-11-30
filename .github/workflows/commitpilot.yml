@@ -1,0 +1,79 @@
+name: CommitPilot daily run
+
+on:
+  schedule:
+    # Every day at 10:17 UTC (GitHub cron is always UTC).
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Plan and test only, do not push"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # only used for the keepalive commit to this bot repo
+
+concurrency:
+  group: commitpilot
+  cancel-in-progress: false
+
+jobs:
+  improve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out CommitPilot
+        uses: actions/checkout@v4
+
+      - name: Check out target repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.TARGET_REPO }}
+          ref: ${{ vars.TARGET_BRANCH || 'main' }}
+          token: ${{ secrets.TARGET_REPO_TOKEN }}
+          path: target
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install CommitPilot
+        run: pip install -r requirements.txt
+
+      - name: Install target project dependencies
+        if: ${{ vars.SETUP_COMMAND != '' }}
+        working-directory: target
+        run: ${{ vars.SETUP_COMMAND }}
+
+      - name: Run CommitPilot
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TARGET_REPO: ${{ vars.TARGET_REPO }}
+          TARGET_BRANCH: ${{ vars.TARGET_BRANCH || 'main' }}
+          TARGET_DIR: target
+          GIT_AUTHOR_NAME: ${{ vars.GIT_AUTHOR_NAME }}
+          GIT_AUTHOR_EMAIL: ${{ vars.GIT_AUTHOR_EMAIL }}
+          TEST_COMMAND: ${{ vars.TEST_COMMAND }}
+          CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT || 'high' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python -m commitpilot
+
+      # GitHub disables scheduled workflows in repos with no activity for 60 days.
+      # All real commits go to the target repo, so touch this repo every ~45 days.
+      - name: Keep schedule alive
+        if: always()
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $(( (now - last) / 86400 )) -ge 45 ]; then
+            date -u +%FT%TZ > .keepalive
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add .keepalive && git commit -m "chore: keep scheduled workflow alive" && git push
+          fi
