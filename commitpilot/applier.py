@@ -6,6 +6,7 @@ bad plan can never escape the checkout or rewrite the pipeline that runs it.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -73,12 +74,20 @@ def rollback(root: Path) -> None:
     subprocess.run(["git", "clean", "-fdq"], cwd=root, check=True)
 
 
+def quiet_env() -> dict:
+    """Environment for child processes, without the Actions job-summary file, so test
+    runners (e.g. Vitest) don't add their own reports to CommitPilot's run summary."""
+    env = dict(os.environ)
+    env.pop("GITHUB_STEP_SUMMARY", None)
+    return env
+
+
 def run_tests(root: Path, command: str, timeout: int = 900) -> tuple[bool, str]:
     if not command:
         return True, "no TEST_COMMAND configured; skipped"
     try:
         proc = subprocess.run(command, shell=True, cwd=root, capture_output=True,
-                              text=True, timeout=timeout)
+                              text=True, timeout=timeout, env=quiet_env())
     except subprocess.TimeoutExpired:
         return False, f"test command timed out after {timeout}s"
     return proc.returncode == 0, (proc.stdout + proc.stderr)[-8000:]

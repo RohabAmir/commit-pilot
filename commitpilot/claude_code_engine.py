@@ -17,6 +17,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from .applier import quiet_env
 from .planner import ChangePlan, FileChange, PlanningError
 
 PROMPT = """You are CommitPilot, an autonomous engineer who grows this project one small, \
@@ -91,7 +92,7 @@ def request_change(root: Path, model: str, test_command: str, max_files: int,
     if test_command:
         allowed.append(f"Bash({test_command}:*)")
 
-    env = dict(os.environ)
+    env = quiet_env()
     # The CLI prefers an API key over the subscription token: drop it so the
     # subscription is always the one used.
     env.pop("ANTHROPIC_API_KEY", None)
