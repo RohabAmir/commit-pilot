@@ -52,6 +52,8 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
    | Variable | `SETUP_COMMAND` *(optional)* | `pip install -r requirements.txt` or `npm ci` |
    | Variable | `TARGET_BRANCH` *(optional)* | `main` |
    | Variable | `CLAUDE_MODEL` *(optional)* | `claude-opus-5-5` (default), `claude-sonnet-5-5`, or `claude-haiku-5-5` (cheapest) |
+   | Variable | `ESCALATION_MODEL` *(optional)* | e.g. `claude-sonnet-5-5`: used only for the final attempt when cheaper attempts fail |
+   | Variable | `RUNS_PER_DAY` *(optional)* | `1` (default), `2` or `3` PRs per day |
    | Variable | `CLAUDE_EFFORT` *(optional)* | `low` / `medium` / `high` (default `high`) |
    | Variable | `MERGE_MODE` *(optional)* | `pr` (default) or `direct` (push straight to the branch) |
    | Variable | `MERGE_METHOD` *(optional)* | `squash` (default), `merge`, `rebase` |
@@ -103,6 +105,9 @@ python -m pytest -q        # the bot's own test suite (no API key needed)
   workflow makes a keep-alive commit to its own repo every 45 days.
 - **Transparency.** Each commit carries an `Automated-by: CommitPilot` trailer, and each run writes
   a summary to the Actions run page.
+- **Cost-aware model routing.** A cheap model (Haiku) does the daily work. A stronger model is
+  called only for the final retry after the cheap model's attempts fail tests, so the expensive
+  model is paid for only on hard days. Every run logs its token usage and estimated cost.
 - **Resilience.** Streaming protects against HTTP timeouts on long outputs. Server-side model
   fallbacks handle declined requests. A `concurrency` group stops runs from overlapping.
 

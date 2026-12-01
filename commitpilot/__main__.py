@@ -44,6 +44,13 @@ def pr_body(plan: ChangePlan, test_output: str) -> str:
     )
 
 
+def model_for_attempt(cfg: Config, attempt: int) -> str:
+    """Cheap model first; the stronger escalation model only gets the final attempt."""
+    if cfg.escalation_model and attempt == cfg.max_attempts and attempt > 1:
+        return cfg.escalation_model
+    return cfg.model
+
+
 def ship_direct(cfg: Config, root: Path, plan: ChangePlan) -> int:
     sha = git_ops.commit(root, plan, cfg.author_name, cfg.author_email)
     git_ops.push(root, cfg.branch)
@@ -116,10 +123,11 @@ def main() -> int:
     feedback: str | None = None
 
     for attempt in range(1, cfg.max_attempts + 1):
-        log(f"attempt {attempt}/{cfg.max_attempts}: planning")
+        model = model_for_attempt(cfg, attempt)
+        log(f"attempt {attempt}/{cfg.max_attempts}: planning with {model}")
         context = build_context(root, cfg.roadmap_file, cfg.max_context_chars)
         try:
-            plan = request_plan(client, cfg.model, cfg.effort, cfg.target_repo, context, feedback)
+            plan = request_plan(client, model, cfg.effort, cfg.target_repo, context, feedback)
         except (PlanningError, json.JSONDecodeError, KeyError, TypeError) as exc:
             feedback = f"Planning failed: {exc}"
             log(feedback)

@@ -89,3 +89,17 @@ def test_cost_estimate():
     from commitpilot.planner import estimate_cost
     assert estimate_cost("claude-haiku-5-5", 1_000_000, 0) == 0.10
     assert estimate_cost("unknown-model", 1, 1) is None
+
+
+def test_escalation_only_on_final_attempt(monkeypatch):
+    from commitpilot.__main__ import model_for_attempt
+    from commitpilot.config import Config
+    for k, v in {"TARGET_REPO": "o/r", "GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b",
+                 "CLAUDE_MODEL": "claude-haiku-5-5", "MAX_ATTEMPTS": "3"}.items():
+        monkeypatch.setenv(k, v)
+    cfg = Config.from_env()
+    assert [model_for_attempt(cfg, a) for a in (1, 2, 3)] == ["claude-haiku-5-5"] * 3
+    monkeypatch.setenv("ESCALATION_MODEL", "claude-sonnet-5-5")
+    cfg = Config.from_env()
+    assert [model_for_attempt(cfg, a) for a in (1, 2, 3)] == [
+        "claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]

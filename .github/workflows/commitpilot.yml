@@ -2,8 +2,11 @@ name: CommitPilot daily run
 
 on:
   schedule:
-    # Every day at 10:17 UTC (GitHub cron is always UTC).
-    - cron: "17 10 * * *"
+    # Times are UTC (Pakistan = UTC+5). The repository variable RUNS_PER_DAY (1-3)
+    # decides how many of these slots actually run; the default is 1 (10:17 UTC only).
+    - cron: "17 10 * * *"   # 15:17 PKT, always runs
+    - cron: "17 16 * * *"   # 21:17 PKT, runs when RUNS_PER_DAY >= 2
+    - cron: "17 4 * * *"    # 09:17 PKT, runs when RUNS_PER_DAY >= 3
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,6 +23,11 @@ concurrency:
 
 jobs:
   improve:
+    if: >-
+      github.event_name != 'schedule' ||
+      github.event.schedule == '17 10 * * *' ||
+      (github.event.schedule == '17 16 * * *' && fromJSON(vars.RUNS_PER_DAY || '1') >= 2) ||
+      (github.event.schedule == '17 4 * * *' && fromJSON(vars.RUNS_PER_DAY || '1') >= 3)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -62,6 +70,7 @@ jobs:
           TEST_COMMAND: ${{ vars.TEST_COMMAND }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
           CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT || 'high' }}
+          ESCALATION_MODEL: ${{ vars.ESCALATION_MODEL }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           TARGET_REPO_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
           MERGE_MODE: ${{ vars.MERGE_MODE || 'pr' }}

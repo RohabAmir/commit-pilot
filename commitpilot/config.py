@@ -25,6 +25,7 @@ class Config:
     author_email: str                # commit author email (must be verified on your GitHub account)
     model: str                       # Claude model id
     effort: str                      # low | medium | high | xhigh | max
+    escalation_model: str            # stronger model for the final attempt ("" = none)
     test_command: str                # shell command that must pass before committing ("" = skip)
     max_attempts: int                # retries when the test command fails
     max_context_chars: int           # cap on source text sent to the model
@@ -47,6 +48,7 @@ class Config:
             author_email=_env("GIT_AUTHOR_EMAIL", required=True),
             model=_env("CLAUDE_MODEL", "claude-opus-5-5"),
             effort=_env("CLAUDE_EFFORT", "high"),
+            escalation_model=_env("ESCALATION_MODEL", ""),
             test_command=_env("TEST_COMMAND", ""),
             max_attempts=int(_env("MAX_ATTEMPTS", "3")),
             max_context_chars=int(_env("MAX_CONTEXT_CHARS", "120000")),
