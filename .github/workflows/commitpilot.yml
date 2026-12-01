@@ -54,6 +54,10 @@ jobs:
       - name: Install CommitPilot
         run: pip install -r requirements.txt
 
+      - name: Install Claude Code CLI
+        if: ${{ vars.ENGINE == 'claude-code' }}
+        run: npm install -g @anthropic-ai/claude-code
+
       - name: Install target project dependencies
         if: ${{ vars.SETUP_COMMAND != '' }}
         working-directory: target
@@ -61,7 +65,9 @@ jobs:
 
       - name: Run CommitPilot
         env:
+          ENGINE: ${{ vars.ENGINE || 'api' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TARGET_REPO: ${{ vars.TARGET_REPO }}
           TARGET_BRANCH: ${{ vars.TARGET_BRANCH || 'main' }}
           TARGET_DIR: target

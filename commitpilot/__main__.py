@@ -15,7 +15,7 @@ from pathlib import Path
 
 import anthropic
 
-from . import applier, git_ops
+from . import applier, claude_code_engine, git_ops
 from .config import Config
 from .github_api import GitHub, GitHubError
 from .planner import ChangePlan, PlanningError, request_plan
@@ -119,23 +119,35 @@ def main() -> int:
         log(f"MERGE_MODE must be 'pr' or 'direct', got {cfg.merge_mode!r}")
         return 2
 
-    client = anthropic.Anthropic()
+    if cfg.engine not in {"api", "claude-code"}:
+        log(f"ENGINE must be 'api' or 'claude-code', got {cfg.engine!r}")
+        return 2
+    client = anthropic.Anthropic() if cfg.engine == "api" else None
     feedback: str | None = None
 
     for attempt in range(1, cfg.max_attempts + 1):
         model = model_for_attempt(cfg, attempt)
         log(f"attempt {attempt}/{cfg.max_attempts}: planning with {model}")
-        context = build_context(root, cfg.roadmap_file, cfg.max_context_chars)
         try:
-            plan = request_plan(client, model, cfg.effort, cfg.target_repo, context, feedback)
+            if cfg.engine == "claude-code":
+                plan = claude_code_engine.request_change(
+                    root, model, cfg.test_command, cfg.claude_code_max_files,
+                    cfg.claude_code_max_turns, feedback)
+            else:
+                context = build_context(root, cfg.roadmap_file, cfg.max_context_chars)
+                plan = request_plan(client, model, cfg.effort, cfg.target_repo, context, feedback)
         except (PlanningError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            applier.rollback(root)
             feedback = f"Planning failed: {exc}"
             log(feedback)
             continue
 
         log(f"plan: {plan.title} ({len(plan.files)} file(s))")
         try:
-            applier.apply(plan, root, cfg.protected_paths)
+            if cfg.engine == "claude-code":
+                applier.check_touched(plan, root, cfg.protected_paths, cfg.claude_code_max_files)
+            else:
+                applier.apply(plan, root, cfg.protected_paths)
         except (applier.UnsafeChange, OSError) as exc:
             applier.rollback(root)
             feedback = f"Change rejected by safety checks: {exc}"

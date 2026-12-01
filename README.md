@@ -33,7 +33,12 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
 
 1. **Pick a target repo** with a `main` branch and ideally a test suite. Add a `ROADMAP.md` with
    a list of features you want. The bot works through it in order.
-2. **Get an Anthropic API key** at <https://platform.claude.com/> (each run costs a few cents).
+2. **Choose how CommitPilot pays for Claude** (pick one):
+   - **Claude subscription (Pro/Max), no API bill:** run `claude setup-token` on your computer, save
+     the token as the secret `CLAUDE_CODE_OAUTH_TOKEN`, and set the variable `ENGINE=claude-code`
+     with `CLAUDE_MODEL=haiku`. Runs count against your plan's usage limits.
+   - **Anthropic API key (pay per use):** create a key at <https://platform.claude.com/> and save it
+     as the secret `ANTHROPIC_API_KEY` (`ENGINE=api`, the default).
 3. **Create a fine-grained GitHub token** (Settings → Developer settings → Fine-grained tokens):
    - Repository access: *only* the target repo
    - Permissions: **Contents: Read and write**, **Pull requests: Read and write**
@@ -105,6 +110,10 @@ python -m pytest -q        # the bot's own test suite (no API key needed)
   workflow makes a keep-alive commit to its own repo every 45 days.
 - **Transparency.** Each commit carries an `Automated-by: CommitPilot` trailer, and each run writes
   a summary to the Actions run page.
+- **Two engines behind one pipeline.** `ENGINE=api` makes one structured-output call through the
+  Anthropic SDK. `ENGINE=claude-code` runs the Claude Code CLI headless on a subscription token, with
+  an allow-list of tools; the bot then audits the working tree (`git status`) with the same path and
+  size rules. Both share the same test gate, PR flow and history.
 - **Cost-aware model routing.** A cheap model (Haiku) does the daily work. A stronger model is
   called only for the final retry after the cheap model's attempts fail tests, so the expensive
   model is paid for only on hard days. Every run logs its token usage and estimated cost.

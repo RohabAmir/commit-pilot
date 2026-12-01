@@ -45,6 +45,16 @@ def validate(plan: ChangePlan, root: Path, protected: list[str]) -> None:
             raise UnsafeChange(f"cannot delete missing file: {change.path}")
 
 
+def check_touched(plan: ChangePlan, root: Path, protected: list[str], max_files: int) -> None:
+    """Validate changes that were already made on disk (Claude Code engine)."""
+    if not plan.files:
+        raise UnsafeChange("no files were changed")
+    if len(plan.files) > max_files:
+        raise UnsafeChange(f"change touches {len(plan.files)} files (max {max_files})")
+    for change in plan.files:
+        resolve_safe(root, change.path, protected)
+
+
 def apply(plan: ChangePlan, root: Path, protected: list[str]) -> None:
     validate(plan, root, protected)
     for change in plan.files:

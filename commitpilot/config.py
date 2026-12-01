@@ -23,7 +23,8 @@ class Config:
     branch: str                      # branch to push to (usually main)
     author_name: str                 # commit author name  (must match your GitHub account)
     author_email: str                # commit author email (must be verified on your GitHub account)
-    model: str                       # Claude model id
+    engine: str                      # "api" (Anthropic API key) or "claude-code" (subscription)
+    model: str                       # Claude model id (API) or alias like "haiku" (Claude Code)
     effort: str                      # low | medium | high | xhigh | max
     escalation_model: str            # stronger model for the final attempt ("" = none)
     test_command: str                # shell command that must pass before committing ("" = skip)
@@ -36,6 +37,8 @@ class Config:
     ci_timeout: int                  # seconds to wait for the PR's CI checks
     pr_labels: list[str]             # labels added to each PR
     github_token: str                # token for the GitHub API (PR mode)
+    claude_code_max_turns: int = 60  # tool-use turns allowed per Claude Code attempt
+    claude_code_max_files: int = 10  # file limit for Claude Code changes (includes tests)
     protected_paths: list[str] = field(default_factory=lambda: [".git/", ".github/workflows/"])
 
     @classmethod
@@ -46,6 +49,7 @@ class Config:
             branch=_env("TARGET_BRANCH", "main"),
             author_name=_env("GIT_AUTHOR_NAME", required=True),
             author_email=_env("GIT_AUTHOR_EMAIL", required=True),
+            engine=_env("ENGINE", "api").lower(),
             model=_env("CLAUDE_MODEL", "claude-opus-5-5"),
             effort=_env("CLAUDE_EFFORT", "high"),
             escalation_model=_env("ESCALATION_MODEL", ""),
