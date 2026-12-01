@@ -95,6 +95,10 @@ def request_change(root: Path, model: str, test_command: str, max_files: int,
     # The CLI prefers an API key over the subscription token: drop it so the
     # subscription is always the one used.
     env.pop("ANTHROPIC_API_KEY", None)
+    # Long tokens often get copied from a wrapped terminal with line breaks or spaces in them.
+    token = env.get("CLAUDE_CODE_OAUTH_TOKEN")
+    if token:
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(token.split())
     # The time limit (timeout) bounds each attempt; max_turns is kept in the signature for
     # future CLI versions but not passed, because current releases don't list --max-turns.
     cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "json",

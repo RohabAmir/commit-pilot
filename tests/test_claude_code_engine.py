@@ -15,7 +15,8 @@ FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
 Path("args.log").write_text(json.dumps({"argv": sys.argv[1:],
-                                        "api_key": os.environ.get("ANTHROPIC_API_KEY")}))
+                                        "api_key": os.environ.get("ANTHROPIC_API_KEY"),
+                                        "token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")}))
 Path("feature.py").write_text("X = 1\n")
 Path("app.py").write_text("changed\n")
 result = 'Done!\n{"title": "Add X", "rationale": "Needed.", "commit_message": "feat: add X"}'
@@ -42,6 +43,7 @@ def fake_claude(tmp_path_factory, monkeypatch):
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "should-be-removed")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-abc\ndef \n")
 
 
 def test_changed_files(repo):
@@ -67,6 +69,7 @@ def test_request_change_with_fake_cli(repo, fake_claude):
     assert {"feature.py", "app.py"} <= paths
     log = json.loads((repo / "args.log").read_text())
     assert log["api_key"] is None  # subscription token is always the one used
+    assert log["token"] == "sk-ant-oat01-abcdef"  # wrapped-copy line breaks removed
     argv = log["argv"]
     assert argv[argv.index("--model") + 1] == "haiku"
     assert "Bash(make check:*)" in argv[argv.index("--allowedTools") + 1]

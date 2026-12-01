@@ -32,10 +32,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out CommitPilot
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check out target repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ vars.TARGET_REPO }}
           ref: ${{ vars.TARGET_BRANCH || 'main' }}
@@ -43,11 +43,11 @@ jobs:
           path: target
           fetch-depth: 1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
 
