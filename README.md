@@ -86,7 +86,7 @@ python -m commitpilot
 python -m pytest -q        # the bot's own test suite (no API key needed)
 ```
 
-## Design decisions (and the interview talking points)
+## Design Decisions & Architectures 
 
 - **Workflow, not an open-ended agent.** One structured LLM call per attempt. My code owns the
   control loop, so behaviour is predictable, cheap, and testable.
