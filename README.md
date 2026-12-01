@@ -51,6 +51,7 @@ It runs entirely on GitHub Actions and needs no server or human in the loop.
    | Variable | `TEST_COMMAND` *(optional)* | `pytest -q` or `npm test` |
    | Variable | `SETUP_COMMAND` *(optional)* | `pip install -r requirements.txt` or `npm ci` |
    | Variable | `TARGET_BRANCH` *(optional)* | `main` |
+   | Variable | `CLAUDE_MODEL` *(optional)* | `claude-opus-5-5` (default), `claude-sonnet-5-5`, or `claude-haiku-5-5` (cheapest) |
    | Variable | `CLAUDE_EFFORT` *(optional)* | `low` / `medium` / `high` (default `high`) |
    | Variable | `MERGE_MODE` *(optional)* | `pr` (default) or `direct` (push straight to the branch) |
    | Variable | `MERGE_METHOD` *(optional)* | `squash` (default), `merge`, `rebase` |

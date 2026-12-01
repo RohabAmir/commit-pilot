@@ -83,3 +83,9 @@ def test_direct_commit_and_push(repo, tmp_path_factory):
 def test_branch_name_is_safe():
     name = git_ops.branch_name(ChangePlan("Add /health endpoint & tests!!", "r", "feat: x", []))
     assert name.startswith("commitpilot/") and name.endswith("add-health-endpoint-tests")
+
+
+def test_cost_estimate():
+    from commitpilot.planner import estimate_cost
+    assert estimate_cost("claude-haiku-5-5", 1_000_000, 0) == 0.10
+    assert estimate_cost("unknown-model", 1, 1) is None

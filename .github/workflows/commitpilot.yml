@@ -60,6 +60,7 @@ jobs:
           GIT_AUTHOR_NAME: ${{ vars.GIT_AUTHOR_NAME }}
           GIT_AUTHOR_EMAIL: ${{ vars.GIT_AUTHOR_EMAIL }}
           TEST_COMMAND: ${{ vars.TEST_COMMAND }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
           CLAUDE_EFFORT: ${{ vars.CLAUDE_EFFORT || 'high' }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           TARGET_REPO_TOKEN: ${{ secrets.TARGET_REPO_TOKEN }}
