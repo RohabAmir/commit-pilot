@@ -2,11 +2,15 @@ name: CommitPilot daily run
 
 on:
   schedule:
-    # Times are UTC (Pakistan = UTC+5). The repository variable RUNS_PER_DAY (1-3)
-    # decides how many of these slots actually run; the default is 1 (10:17 UTC only).
-    - cron: "17 10 * * *"   # 15:17 PKT, always runs
-    - cron: "17 16 * * *"   # 21:17 PKT, runs when RUNS_PER_DAY >= 2
-    - cron: "17 4 * * *"    # 09:17 PKT, runs when RUNS_PER_DAY >= 3
+    # GitHub cron is best-effort: runs are often hours late and are sometimes dropped.
+    # So we fire several times a day (UTC; Pakistan = UTC+5). Each run first checks
+    # .commitpilot/HISTORY.md in the target repo and stops in seconds once today's
+    # quota (repository variable RUNS_PER_DAY, default 1) has been shipped.
+    - cron: "47 3 * * *"    # 08:47 PKT
+    - cron: "47 7 * * *"    # 12:47 PKT
+    - cron: "47 11 * * *"   # 16:47 PKT
+    - cron: "47 15 * * *"   # 20:47 PKT
+    - cron: "47 19 * * *"   # 00:47 PKT (next day)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -23,11 +27,6 @@ concurrency:
 
 jobs:
   improve:
-    if: >-
-      github.event_name != 'schedule' ||
-      github.event.schedule == '17 10 * * *' ||
-      (github.event.schedule == '17 16 * * *' && fromJSON(vars.RUNS_PER_DAY || '1') >= 2) ||
-      (github.event.schedule == '17 4 * * *' && fromJSON(vars.RUNS_PER_DAY || '1') >= 3)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -43,27 +42,38 @@ jobs:
           path: target
           fetch-depth: 1
 
+      - name: Check today's quota
+        id: quota
+        env:
+          TARGET_DIR: target
+          RUNS_PER_DAY: ${{ vars.RUNS_PER_DAY }}
+        run: python3 -m commitpilot.quota
+
       - uses: actions/setup-python@v6
+        if: steps.quota.outputs.run == 'true'
         with:
           python-version: "3.12"
 
       - uses: actions/setup-node@v5
+        if: steps.quota.outputs.run == 'true'
         with:
           node-version: "22"
 
       - name: Install CommitPilot
+        if: steps.quota.outputs.run == 'true'
         run: pip install -r requirements.txt
 
       - name: Install Claude Code CLI
-        if: ${{ vars.ENGINE == 'claude-code' }}
+        if: steps.quota.outputs.run == 'true' && vars.ENGINE == 'claude-code'
         run: npm install -g @anthropic-ai/claude-code
 
       - name: Install target project dependencies
-        if: ${{ vars.SETUP_COMMAND != '' }}
+        if: steps.quota.outputs.run == 'true' && vars.SETUP_COMMAND != ''
         working-directory: target
         run: ${{ vars.SETUP_COMMAND }}
 
       - name: Run CommitPilot
+        if: steps.quota.outputs.run == 'true'
         env:
           ENGINE: ${{ vars.ENGINE || 'api' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -106,6 +106,10 @@ python -m pytest -q        # the bot's own test suite (no API key needed)
   It's versioned, human-readable, and keeps the model from repeating itself.
 - **Least privilege.** A fine-grained token scoped to one repo with Contents permission only. The bot
   repo's own `GITHUB_TOKEN` is used only for a keep-alive commit.
+- **Reliable scheduling on a best-effort cron.** GitHub's scheduled runs are often hours late and
+  are sometimes dropped, so the workflow fires five times a day. A quota check reads
+  `.commitpilot/HISTORY.md` and stops a run in seconds, before installing anything, once that day's
+  `RUNS_PER_DAY` changes have shipped. A day whose PR failed CI is retried at the next slot.
 - **Operational detail.** GitHub disables cron workflows after 60 days with no repo activity, so the
   workflow makes a keep-alive commit to its own repo every 45 days.
 - **Transparency.** Each commit carries an `Automated-by: CommitPilot` trailer, and each run writes

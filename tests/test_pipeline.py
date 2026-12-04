@@ -103,3 +103,27 @@ def test_escalation_only_on_final_attempt(monkeypatch):
     cfg = Config.from_env()
     assert [model_for_attempt(cfg, a) for a in (1, 2, 3)] == [
         "claude-haiku-5-5", "claude-haiku-5-5", "claude-sonnet-5-5"]
+
+
+def test_quota_counts_todays_history(repo, monkeypatch, tmp_path):
+    from commitpilot import quota
+    out = tmp_path / "out.txt"
+    monkeypatch.setenv("TARGET_DIR", str(repo))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("RUNS_PER_DAY", "1")
+    quota.main()
+    assert out.read_text().strip() == "run=true"  # nothing shipped yet
+    git_ops.record_history(repo, plan(FileChange("app.py", "update", "")))
+    out.write_text("")
+    quota.main()
+    assert out.read_text().strip() == "run=false"  # quota met for today
+    monkeypatch.setenv("RUNS_PER_DAY", "2")
+    out.write_text("")
+    quota.main()
+    assert out.read_text().strip() == "run=true"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("RUNS_PER_DAY", "1")
+    out.write_text("")
+    quota.main()
+    assert out.read_text().strip() == "run=true"  # manual runs always proceed
