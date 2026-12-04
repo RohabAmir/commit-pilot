@@ -126,4 +126,8 @@ def test_quota_counts_todays_history(repo, monkeypatch, tmp_path):
     monkeypatch.setenv("RUNS_PER_DAY", "1")
     out.write_text("")
     quota.main()
-    assert out.read_text().strip() == "run=true"  # manual runs always proceed
+    assert out.read_text().strip() == "run=false"  # API-triggered runs respect the quota
+    monkeypatch.setenv("FORCE", "true")
+    out.write_text("")
+    quota.main()
+    assert out.read_text().strip() == "run=true"  # forced runs always proceed

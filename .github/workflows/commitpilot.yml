@@ -1,6 +1,8 @@
 name: CommitPilot daily run
 
 on:
+  # Primary trigger: an external scheduler (e.g. cron-job.org) calls the
+  # workflow_dispatch API at an exact time. The schedule below is a backup.
   schedule:
     # GitHub cron is best-effort: runs are often hours late and are sometimes dropped.
     # So we fire several times a day (UTC; Pakistan = UTC+5). Each run first checks
@@ -15,6 +17,10 @@ on:
     inputs:
       dry_run:
         description: "Plan and test only, do not push"
+        type: boolean
+        default: false
+      force:
+        description: "Run even if today's change has already shipped"
         type: boolean
         default: false
 
@@ -47,6 +53,7 @@ jobs:
         env:
           TARGET_DIR: target
           RUNS_PER_DAY: ${{ vars.RUNS_PER_DAY }}
+          FORCE: ${{ inputs.force || inputs.dry_run || 'false' }}
         run: python3 -m commitpilot.quota
 
       - uses: actions/setup-python@v6

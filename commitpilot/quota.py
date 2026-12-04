@@ -6,7 +6,9 @@ and each run first checks the target repo's .commitpilot/HISTORY.md. If
 today's quota (RUNS_PER_DAY) is already met, the run stops in seconds,
 before installing anything.
 
-Writes `run=true|false` to $GITHUB_OUTPUT. Manual runs always proceed.
+Writes `run=true|false` to $GITHUB_OUTPUT. A run proceeds regardless of the
+quota only when FORCE=true (the "force" or "dry_run" box on a manual run).
+Runs started through the API by an external scheduler respect the quota.
 """
 from __future__ import annotations
 
@@ -33,10 +35,10 @@ def main() -> int:
         quota = 1
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     done = shipped_today(root, today)
-    manual = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
-    run = manual or done < quota
+    force = os.environ.get("FORCE", "false").lower() == "true"
+    run = force or done < quota
     print(f"[commitpilot] {today} (UTC): {done}/{quota} change(s) shipped; "
-          + ("manual run, proceeding" if manual else "proceeding" if run else "quota met, skipping"))
+          + ("forced, proceeding" if force else "proceeding" if run else "quota met, skipping"))
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as fh:
