@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 from .applier import quiet_env
+from .repo_context import HISTORY_FILE
 from .planner import ChangePlan, FileChange, PlanningError
 
 PROMPT = """You are CommitPilot, an autonomous engineer who grows this project one small, \
@@ -29,12 +30,24 @@ exists.
 implement its first slice and split the rest into new unchecked sub-items right below it.
 3. Add or update tests for the change. Then mark the item "- [x]" in ROADMAP.md.
 4. Run `{test_command}` and fix any failures until it passes.
-5. Never touch .git/ or .github/workflows/. Do not run git commit or git push; CommitPilot \
+5. Never touch .git/, .github/workflows/ or .commitpilot/HISTORY.md (CommitPilot updates the \
+history itself). Do not run git commit or git push; CommitPilot \
 commits for you. Keep the change small: at most {max_files} files.
 
 {feedback}When you are done, reply with ONLY a JSON object, no other text:
 {{"title": "...", "rationale": "1-2 sentences", "commit_message": "feat: short subject\\n\\n1-3 line body"}}
 commit_message must follow Conventional Commits (feat:, fix:, test:, perf:, refactor:, docs:)."""
+
+
+def restore_history(root: Path) -> None:
+    """Undo any edit the agent made to the history file: CommitPilot owns it, and a second
+    entry would make the daily quota count one change twice."""
+    tracked = subprocess.run(["git", "ls-files", "--error-unmatch", HISTORY_FILE], cwd=root,
+                             capture_output=True).returncode == 0
+    if tracked:
+        subprocess.run(["git", "checkout", "--", HISTORY_FILE], cwd=root, check=True)
+    else:
+        (root / HISTORY_FILE).unlink(missing_ok=True)
 
 
 def changed_files(root: Path) -> list[FileChange]:
@@ -124,6 +137,7 @@ def request_change(root: Path, model: str, test_command: str, max_files: int,
           flush=True)
 
     summary = parse_summary(str(envelope.get("result", "")))
+    restore_history(root)
     files = changed_files(root)
     if not files:
         raise PlanningError("Claude Code made no changes")

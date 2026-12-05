@@ -19,6 +19,9 @@ Path("args.log").write_text(json.dumps({"argv": sys.argv[1:],
                                         "token": os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")}))
 Path("feature.py").write_text("X = 1\n")
 Path("app.py").write_text("changed\n")
+Path(".commitpilot").mkdir(exist_ok=True)
+with open(".commitpilot/HISTORY.md", "a") as fh:
+    fh.write("- agent-written duplicate entry\n")
 result = 'Done!\n{"title": "Add X", "rationale": "Needed.", "commit_message": "feat: add X"}'
 print(json.dumps({"type": "result", "is_error": False, "num_turns": 4,
                   "total_cost_usd": 0.0123, "result": result}))
@@ -85,3 +88,15 @@ def test_missing_cli(repo, monkeypatch):
     monkeypatch.setenv("PATH", str(Path(repo) / "nothing"))
     with pytest.raises(PlanningError):
         request_change(repo, "haiku", "", 10, 30)
+
+
+def test_agent_edits_to_history_are_discarded(repo, fake_claude):
+    hist = repo / ".commitpilot" / "HISTORY.md"
+    hist.parent.mkdir()
+    hist.write_text("# CommitPilot history\n\n- 2026-01-01: **Old**\n")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "h"],
+                   cwd=repo, check=True)
+    plan = request_change(repo, "haiku", "true", 10, 60, "")
+    assert "duplicate" not in hist.read_text()
+    assert ".commitpilot/HISTORY.md" not in {f.path for f in plan.files}
